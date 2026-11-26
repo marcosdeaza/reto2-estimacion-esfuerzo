@@ -1,6 +1,6 @@
 """Pruebas de los tres casos del G2 y de las reglas de búsqueda.
 
-Ejecutar desde la carpeta estimacion_p1:
+Ejecutar desde la carpeta del repositorio:
     python -m unittest discover -s tests -t . -v
 """
 import unittest
