@@ -21,7 +21,7 @@ python3 -m app.consola                          # demo por consola (los 3 casos 
 python3 -m unittest discover -s tests -t . -v   # pruebas
 ```
 
-Los comandos se ejecutan desde esta carpeta, `estimacion_p1`. No uses el botón ▷ de VS Code: falla con rutas que tienen espacios.
+Los comandos se ejecutan desde la carpeta del repositorio. No uses el botón ▷ de VS Code: falla con rutas que tienen espacios.
 
 ## Mapa de ficheros y tareas del Sprint Backlog
 

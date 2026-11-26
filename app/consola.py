@@ -1,6 +1,6 @@
 """Demo por consola: muestra el flujo completo sin interfaz gráfica.
 
-Ejecutar desde la carpeta estimacion_p1:
+Ejecutar desde la carpeta del repositorio:
     python -m app.consola
 """
 from estimacion.datos_prueba import historico_con_horas_incompletas, historico_de_prueba
