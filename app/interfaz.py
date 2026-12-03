@@ -6,10 +6,11 @@ La ventana solo habla con ServicioEstimacion. No contiene reglas de negocio:
 buscar, calcular el total y generar los avisos lo hace el módulo estimacion.
 """
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from estimacion.datos_prueba import historico_con_horas_incompletas, historico_de_prueba
-from estimacion.propuesta import Nivel, ServicioEstimacion
+from estimacion.importar_csv import ErrorCsv
+from estimacion.propuesta import Estado, Nivel, PropuestaValidadaError, ServicioEstimacion
 
 # Paleta sencilla: papel claro, tinta oscura y un único acento para los avisos.
 TINTA = "#1f2430"
@@ -42,6 +43,8 @@ class VentanaEstimacion(tk.Frame):
         self._servicio = servicio
         self._coincidencias = []
         self._ultima_tarea = ""
+        self._propuesta = None
+        self._indice_por_fila = {}
         self.pack(fill="both", expand=True)
         self._aplicar_estilo()
         self._crear_widgets()
@@ -67,7 +70,7 @@ class VentanaEstimacion(tk.Frame):
         _etiqueta(self, "Estimación de esfuerzo", font=FUENTE_TITULO).pack(fill="x")
         _etiqueta(
             self,
-            "Sprint 1 · busca un proyecto parecido y propone un desglose con horas",
+            "Sprint 2 · carga el histórico, busca un proyecto parecido, revisa y valida el desglose",
             fg=APOYO,
         ).pack(fill="x", pady=(0, 14))
 
@@ -86,6 +89,8 @@ class VentanaEstimacion(tk.Frame):
         self.entrada_tipo.grid(row=1, column=1, sticky="we", padx=(10, 0))
         self.boton_buscar = ttk.Button(formulario, text="Buscar", command=self.buscar)
         self.boton_buscar.grid(row=1, column=2, padx=(10, 0))
+        self.boton_csv = ttk.Button(formulario, text="Cargar CSV…", command=self.cargar_csv)
+        self.boton_csv.grid(row=1, column=3, padx=(10, 0))
         self.entrada_sistema.bind("<Return>", lambda _e: self.buscar())
         self.entrada_tipo.bind("<Return>", lambda _e: self.buscar())
 
@@ -115,16 +120,28 @@ class VentanaEstimacion(tk.Frame):
 
         # 4) Propuesta
         _etiqueta(self, "Propuesta de desglose", fg=APOYO, font=FUENTE_PEQUENA).pack(fill="x", pady=(14, 2))
-        self.tabla = ttk.Treeview(self, columns=("horas", "origen"), show="tree headings", height=7)
+        self.tabla = ttk.Treeview(self, columns=("horas", "inicial", "origen"), show="tree headings", height=7)
         self.tabla.heading("#0", text="Épica · tarea · subtarea")
-        self.tabla.heading("horas", text="Horas")
+        self.tabla.heading("horas", text="Horas (doble clic para editar)")
+        self.tabla.heading("inicial", text="Est. inicial")
         self.tabla.heading("origen", text="De dónde sale la cifra")
         self.tabla.column("#0", width=300)
-        self.tabla.column("horas", width=90, anchor="e")
+        self.tabla.column("horas", width=150, anchor="e")
+        self.tabla.column("inicial", width=80, anchor="e")
         self.tabla.column("origen", width=300)
         self.tabla.tag_configure("subtarea", foreground=APOYO)
         self.tabla.tag_configure("sindatos", foreground=SIN_DATOS)
+        self.tabla.tag_configure("modificada", foreground="#1b6e3c")
         self.tabla.pack(fill="both", expand=True)
+        self.tabla.bind("<Double-1>", self._doble_clic)
+
+        # 4b) Estado de la propuesta (R5)
+        fila_estado = tk.Frame(self, bg=FONDO)
+        fila_estado.pack(fill="x", pady=(6, 0))
+        self.estado = tk.StringVar(value="")
+        _etiqueta(fila_estado, variable=self.estado, fg=APOYO, font=FUENTE_PEQUENA).pack(side="left")
+        self.boton_validar = ttk.Button(fila_estado, text="Validar propuesta", command=self.validar)
+        self.boton_validar.pack(side="right")
 
         # 5) Total y avisos: siempre visibles
         self.total = tk.StringVar(value="")
@@ -133,11 +150,11 @@ class VentanaEstimacion(tk.Frame):
         self.avisos = tk.StringVar(value="")
         self._caja_avisos = tk.Label(
             self, textvariable=self.avisos, bg=AVISO_FONDO, fg=AVISO_TINTA, font=FUENTE_PEQUENA,
-            justify="left", anchor="w", wraplength=780, padx=10, pady=6,
+            justify="left", anchor="w", wraplength=900, padx=10, pady=6,
         )
 
         self.mensaje = tk.StringVar(value="Escribe un sistema y un tipo de trabajo y pulsa «Buscar».")
-        self._etiqueta_mensaje = _etiqueta(self, variable=self.mensaje, fg=APOYO, justify="left", wraplength=780)
+        self._etiqueta_mensaje = _etiqueta(self, variable=self.mensaje, fg=APOYO, justify="left", wraplength=900)
         self._etiqueta_mensaje.pack(fill="x", pady=(6, 0))
         self._mostrar_datos_en_uso("histórico de prueba")
 
@@ -149,6 +166,9 @@ class VentanaEstimacion(tk.Frame):
         self.tabla.delete(*self.tabla.get_children())
         self.total.set("")
         self.avisos.set("")
+        self.estado.set("")
+        self._propuesta = None
+        self._indice_por_fila = {}
         self._caja_avisos.pack_forget()
 
     def _rellenar(self, sistema: str, tipo: str) -> None:
@@ -204,38 +224,118 @@ class VentanaEstimacion(tk.Frame):
         self._limpiar_resultado()
         if propuesta is None:
             return
+        self._propuesta = propuesta
+        self._pintar()
 
+    def _pintar(self) -> None:
+        """Dibuja la propuesta actual (se vuelve a llamar tras editar o validar)."""
+        propuesta = self._propuesta
+        self.tabla.delete(*self.tabla.get_children())
+        self._indice_por_fila = {}
         padre_por_epica = {}
-        for linea in propuesta.lineas:
+        for indice, linea in enumerate(propuesta.lineas):
             if linea.epica not in padre_por_epica:
                 padre_por_epica[linea.epica] = self.tabla.insert("", "end", text=linea.epica, open=True)
             sin_datos = linea.horas is None
             texto_horas = "sin datos" if sin_datos else f"{linea.horas:g} h"
-            origen = f"{linea.origen.proyecto} › {linea.origen.epica} › {linea.origen.tarea}"
+            if linea.horas_de_subtareas:
+                texto_horas += " (suma de subtareas)"
+            inicial = "" if linea.estimacion_inicial is None else f"{linea.estimacion_inicial:g} h"
+            clave = f"{linea.origen.clave} · " if linea.origen.clave else ""
+            origen = f"{clave}{linea.origen.proyecto} › {linea.origen.epica} › {linea.origen.tarea}"
             etiquetas = ("sindatos",) if sin_datos else ()
+            if linea.modificada:
+                etiquetas += ("modificada",)
             if linea.nivel is Nivel.TAREA:
-                self._ultima_tarea = self.tabla.insert(
+                fila = self.tabla.insert(
                     padre_por_epica[linea.epica], "end", text=linea.nombre,
-                    values=(texto_horas, origen), tags=etiquetas, open=True,
+                    values=(texto_horas, inicial, origen), tags=etiquetas, open=True,
                 )
+                self._ultima_tarea = fila
             else:
-                self.tabla.insert(
+                fila = self.tabla.insert(
                     self._ultima_tarea, "end", text=f"{linea.nombre}  (incluida en la tarea)",
-                    values=(texto_horas, origen), tags=("subtarea",) + etiquetas,
+                    values=(texto_horas, inicial, origen), tags=("subtarea",) + etiquetas,
                 )
+            self._indice_por_fila[fila] = indice
 
         etiqueta = "Total parcial" if propuesta.total_parcial else "Total"
         self.total.set(f"{etiqueta}: {propuesta.total_horas:g} h")
         self.avisos.set("\n".join(propuesta.avisos()))
         self._caja_avisos.pack(fill="x", before=self._etiqueta_mensaje, pady=(4, 0))
+        self.estado.set(f"Estado: {propuesta.estado.value}")
+        self.boton_validar.state(["disabled"] if propuesta.estado is Estado.VALIDADA else ["!disabled"])
+
+    # ---------- revisión (R5) ----------
+    def editar_linea(self, indice: int, texto: str) -> None:
+        """Cambia las horas de una línea. Texto vacío = «sin datos». Lo usa el doble clic."""
+        if self._propuesta is None:
+            return
+        texto = texto.strip().replace(",", ".")
+        try:
+            horas = None if texto == "" else float(texto)
+            self._propuesta.editar_horas(indice, horas)
+        except PropuestaValidadaError:
+            self.mensaje.set("La propuesta está validada: ya no se puede modificar.")
+            return
+        except ValueError:
+            self.mensaje.set("Escribe un número de horas (0 o más) o deja vacío para «sin datos».")
+            return
+        self.mensaje.set("Horas modificadas. La propuesta sigue en borrador hasta que la valides.")
+        self._pintar()
+
+    def _doble_clic(self, evento) -> None:
+        fila = self.tabla.identify_row(evento.y)
+        if fila not in self._indice_por_fila or self._propuesta is None:
+            return
+        indice = self._indice_por_fila[fila]
+        actual = self._propuesta.lineas[indice].horas
+        texto = simpledialog.askstring(
+            "Editar horas", "Horas (vacío = sin datos):", initialvalue="" if actual is None else f"{actual:g}",
+            parent=self,
+        )
+        if texto is not None:
+            self.editar_linea(indice, texto)
+
+    def validar(self) -> None:
+        if self._propuesta is None or self._propuesta.estado is Estado.VALIDADA:
+            return
+        self._propuesta.validar()
+        original = self._propuesta.total_original
+        self.mensaje.set(
+            f"Propuesta validada. Se conservan la original ({original:g} h) y la final "
+            f"({self._propuesta.total_horas:g} h)."
+        )
+        self._pintar()
+
+    # ---------- carga del CSV (R6) ----------
+    def cargar_csv(self, ruta: str = "") -> None:
+        ruta = ruta or filedialog.askopenfilename(
+            title="CSV de Jira (UMivale)", filetypes=[("CSV", "*.csv"), ("Todos", "*.*")]
+        )
+        if not ruta:
+            return
+        try:
+            informe = self._servicio.cargar_csv(ruta)
+        except ErrorCsv as error:
+            self.mensaje.set(str(error))
+            return
+        self.lista.delete(0, "end")
+        self._limpiar_resultado()
+        self.datos_en_uso.set(f"Datos: CSV de UMivale · {informe.proyectos} proyectos")
+        extra = (" " + " ".join(informe.avisos)) if informe.avisos else ""
+        self.mensaje.set(
+            f"CSV cargado: {informe.filas} filas, {informe.tareas_importadas} tareas «Listo» y "
+            f"{informe.subtareas_importadas} subtareas.{extra} Busca por sistema (nombre del proyecto) y tipo (Tarea, Error…)."
+        )
 
 
 def main() -> None:
     raiz = tk.Tk()
-    raiz.title("Estimación de esfuerzo · Proyecto 1 (Sprint 1)")
+    raiz.title("Estimación de esfuerzo · Proyecto 1 (Sprint 2)")
     raiz.configure(bg=FONDO)
-    raiz.geometry("860x760")
-    raiz.minsize(760, 680)
+    raiz.geometry("980x820")
+    raiz.minsize(860, 720)
     VentanaEstimacion(raiz, ServicioEstimacion(historico_de_prueba()))
     raiz.mainloop()
 
