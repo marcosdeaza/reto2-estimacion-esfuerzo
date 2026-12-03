@@ -1,11 +1,29 @@
-# Estimación de esfuerzo · Proyecto 1 · Sprint 1
+# Estimación de esfuerzo · Proyecto 1 · Sprint 1 y Sprint 2
 
 Primer incremento del Reto 2 (UMivale). Dado un **sistema** y un **tipo de trabajo**, busca proyectos
 cerrados parecidos en un histórico local y propone un desglose (épica → tarea → subtarea) con horas,
 indicando **de dónde sale cada cifra**.
 
-> **Estado honesto:** el histórico son **datos ficticios** (proyectos A y B del G2). La coincidencia por
-> sistema y tipo es una regla inicial, **no una predicción validada**. Aún no se ha contrastado con datos de UMivale.
+> **Estado honesto:** por defecto el histórico son **datos ficticios** (proyectos A y B del G2). Con el botón
+> «Cargar CSV…» se usa el CSV real de UMivale. La coincidencia es una regla inicial, **no una predicción validada**:
+> contrastada con los proyectos terminados XCI y ODMEZ (`python3 -m app.validacion`), las propuestas quedan lejos
+> de las horas reales (ver la ficha del Sprint 2).
+
+## Sprint 2 (lo nuevo)
+
+- **Cargar el CSV real** (`estimacion/importar_csv.py`): lee `reto2_jira_umivale_v1.2.csv`, usa «Nivel jerarquía» (no «Issue Type»),
+  solo elementos «Listo», campo vacío = «sin datos» (nunca 0), origen = clave de Jira.
+- **Sin doble conteo:** si la tarea no tiene horas propias se usa la suma de sus subtareas y se indica.
+- **Borrador / Validada** (`estimacion/propuesta.py`): doble clic en una fila para editar horas; «Validar propuesta» bloquea los cambios y
+  conserva el total original y el final.
+- **Aviso de horas sin registrar** siempre visible, con la lista de tareas «sin datos».
+- **Búsqueda sin acentos ni mayúsculas.** Con datos reales, sistema = nombre del proyecto (por contenido, p. ej. «TIRO») y tipo = tipo de
+  elemento de Jira (Tarea, Error, Historia, API). Es una propuesta pendiente de confirmar con UMivale.
+
+### Datos de UMivale: NO se suben al repositorio
+
+Uso exclusivo de la asignatura; **no publicar ni subir a repositorios públicos**. Copia el CSV a la carpeta local `datos/`
+(está en `.gitignore`) y cárgalo desde la ventana con «Cargar CSV…». Las pruebas usan `tests/fixtures/mini_jira.csv`, que es sintético.
 
 ## Cómo ejecutarlo
 
@@ -18,6 +36,7 @@ termina todo. Los botones «Casos del G2» rellenan y ejecutan los tres casos de
 ```bash
 python3 iniciar.py                              # abre la ventana
 python3 -m app.consola                          # demo por consola (los 3 casos del G2)
+python3 -m app.validacion datos/reto2_jira_umivale_v1.2.csv   # contraste con XCI y ODMEZ (necesita el CSV local)
 python3 -m unittest discover -s tests -t . -v   # pruebas
 ```
 
@@ -35,6 +54,9 @@ Los comandos se ejecutan desde la carpeta del repositorio. No uses el botón ▷
 | `app/interfaz.py` | Ventana tkinter: formulario, referencias, tabla, total y avisos | T5 |
 | `app/consola.py` | Demo por consola | — |
 | `tests/test_casos_g2.py` | Los tres casos del G2 + reglas de búsqueda + interfaz sin pantalla | T7 |
+| `estimacion/importar_csv.py` | Carga del CSV real de Jira (Sprint 2) | S2-T3 |
+| `tests/test_sprint2.py` | Carga, sin doble conteo, acentos, borrador/validada, interfaz (Sprint 2) | S2-T10 |
+| `app/validacion.py` | Contraste con proyectos terminados (Sprint 2) | S2-T11 |
 
 ## Decisiones de diseño
 
@@ -46,10 +68,10 @@ Los comandos se ejecutan desde la carpeta del repositorio. No uses el botón ▷
 
 ## Lo que NO hay todavía
 
-- Datos reales de UMivale ni importación de ellos.
-- Validación de la regla de coincidencia (no se mide si acierta).
+- Conexión por API de Jira ni reestimación en ejecución.
+- Validación de la regla de coincidencia: el contraste con XCI y ODMEZ muestra mucha dispersión (no acierta de forma fiable).
 - Ajustes por tamaño o complejidad, ni intervalos de confianza.
-- Guardado/exportación de la propuesta.
+- Guardado/exportación de la propuesta validada.
 
 ## Preguntas guía para entender el código (las debe poder responder cada miembro)
 
@@ -61,6 +83,7 @@ Los comandos se ejecutan desde la carpeta del repositorio. No uses el botón ▷
 
 ## Uso de IA
 
-Este código base lo generó Claude (Claude Code) el 19-nov-2026 a petición del equipo. Debe quedar
+Este código base lo generó Claude (Claude Code) el 19-nov-2026 y la ampliación del Sprint 2 (carga del CSV, borrador/validada,
+avisos, acentos, validación) el 03-dic-2026, a petición del equipo. Debe quedar
 registrado como uso de IA en el G2 (necesidad → prompt → propuesta → decisión → cambio) y
 **cada miembro debe poder explicar su parte** antes de entregarlo.

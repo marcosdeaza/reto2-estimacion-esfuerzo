@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
 .venv/
+
+# Datos de UMivale: uso exclusivo de la asignatura, NO subir a repositorios publicos
+datos/
+*.csv
+!tests/fixtures/*.csv
