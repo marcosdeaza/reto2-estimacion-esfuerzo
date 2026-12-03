@@ -1,0 +1,14 @@
+﻿Issue key,Issue Type,Nivel jerarquía,Summary,Status Category,Project key,Project name,Parent,Tiempo registrado (h),Estimación inicial (h)
+ZZ-1,Épica,Épica,Facturación electrónica,Listo,ZZ,SYS - (PAG) Facturación,,,
+ZZ-2,Tarea,Estándar,Analizar,Listo,ZZ,SYS - (PAG) Facturación,ZZ-1,4.0,3.0
+ZZ-3,Subtarea,Subtarea,Revisar requisitos,Listo,ZZ,SYS - (PAG) Facturación,ZZ-2,1.5,1.0
+ZZ-4,Tarea,Estándar,Implementar,Listo,ZZ,SYS - (PAG) Facturación,ZZ-1,12.0,10.0
+ZZ-5,Tarea,Estándar,Probar (sin horas),Listo,ZZ,SYS - (PAG) Facturación,ZZ-1,,8.0
+ZZ-6,Tarea,Estándar,Tarea con 0 h reales,Listo,ZZ,SYS - (PAG) Facturación,ZZ-1,0.0,2.0
+ZZ-7,Tarea,Estándar,Padre sin horas propias,Listo,ZZ,SYS - (PAG) Facturación,ZZ-1,,5.0
+ZZ-8,Subtarea,Subtarea,Hija A,Listo,ZZ,SYS - (PAG) Facturación,ZZ-7,2.0,
+ZZ-9,Subtarea,Subtarea,Hija B,Listo,ZZ,SYS - (PAG) Facturación,ZZ-7,3.0,
+ZZ-10,Tarea,Estándar,Sin cerrar,En curso,ZZ,SYS - (PAG) Facturación,ZZ-1,7.0,7.0
+ZZ-11,API,Subtarea,Subtarea de tipo API colgada de la épica,Listo,ZZ,SYS - (PAG) Facturación,ZZ-1,6.0,
+ZZ-12,Tarea,Estándar,Tarea sin épica,Listo,ZZ,SYS - (PAG) Facturación,,1.0,1.0
+YY-1,Error,Estándar,Corregir cálculo,Listo,YY,SYS - (CUR) Nómina,,6.0,6.0
